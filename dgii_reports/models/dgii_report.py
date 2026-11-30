@@ -29,10 +29,22 @@ class DgiiReport(models.Model):
         companies = self.env['res.company'].search([('id', 'child_of', self.company_id.id)])
         return companies.ids
 
+    def _with_group_companies(self):
+        """
+        The report of the parent company includes its branches, but the
+        record rules only let a user read the active companies of the switcher.
+        Activate, for the report, the parent company and its branches that
+        the user can access, the parent company being the first one.
+        """
+        self.ensure_one()
+        allowed = self.env.user.company_ids.ids
+        ids = [i for i in self._company_and_children_ids() if i in allowed and i != self.company_id.id]
+        return self.with_context(allowed_company_ids=[self.company_id.id] + ids)
+
     @api.constrains('name', 'company_id')
     def _validate_company(self):
-        for company in self.env.company:
-            if company.parent_id:
+        for rec in self:
+            if rec.company_id.parent_id:
                 raise ValidationError(_('You should generate the report for the parent company of the group.'))
     
     def _compute_previous_report_pending(self):
@@ -587,6 +599,14 @@ class DgiiReport(models.Model):
 
         return invoice_ids
 
+    @staticmethod
+    def _block_unreported(invoices):
+        """
+        Set fiscal_status 'blocked' only where it is empty, and in one write:
+        every write on account.move is very slow, so never write it per invoice
+        """
+        invoices.filtered(lambda inv: not inv.fiscal_status).write({'fiscal_status': 'blocked'})
+
     def _get_invoices(self, states, types):
         """
         Given rec and state, return a set of records of invoices
@@ -715,11 +735,10 @@ class DgiiReport(models.Model):
                 ['in_invoice', 'in_refund']
             )
 
+            self._block_unreported(invoice_ids)
             line = 0
             report_data = ''
             for inv in invoice_ids:
-                inv.fiscal_status = 'blocked' if not inv.fiscal_status else \
-                    inv.fiscal_status
                 line += 1
                 rnc_ced = self.formatted_rnc_cedula(
                     inv.partner_id.vat
@@ -927,11 +946,10 @@ class DgiiReport(models.Model):
             income_dict = self._get_income_type_dict()
             csmr_dict = self._get_csmr_vals_dict()
 
+            self._block_unreported(invoice_ids)
             report_data = ''
             for inv in invoice_ids:
                 income_dict = self._process_income_dict(income_dict, inv)
-                inv.fiscal_status = \
-                    'blocked' if not inv.fiscal_status else inv.fiscal_status
                 rnc_ced = self.formatted_rnc_cedula(
                     inv.partner_id.vat
                 ) if inv.fiscal_type_id.prefix != 'B12' \
@@ -1053,11 +1071,11 @@ class DgiiReport(models.Model):
                 ['cancel'], 
                 ['out_invoice', 'out_refund'],
             )
+            self._block_unreported(invoice_ids.filtered('ref'))
             line = 0
             report_data = ''
             for inv in invoice_ids:
                 if inv.ref:
-                    inv.fiscal_status = 'blocked' if not inv.fiscal_status else inv.fiscal_status
                     line += 1
                     values = {
                         'dgii_report_id': rec.id,
@@ -1130,11 +1148,10 @@ class DgiiReport(models.Model):
                 ['in_invoice', 'in_refund']
             ).filtered(lambda inv: (inv.partner_id.country_id.code != 'DO') and \
                                     (inv.fiscal_type_id.prefix == 'B17'))
+            self._block_unreported(invoice_ids)
             line = 0
             report_data = ''
             for inv in invoice_ids:
-                inv.fiscal_status = 'blocked' if not inv.fiscal_status else \
-                    inv.fiscal_status
                 line += 1
                 values = {
                     'dgii_report_id': rec.id,
@@ -1909,6 +1926,7 @@ class DgiiReport(models.Model):
     
     def _generate_report(self):
 
+        self = self._with_group_companies()
         self._compute_606_data()
         self._compute_607_data()
         self._compute_608_data()
@@ -1968,21 +1986,24 @@ class DgiiReport(models.Model):
             invoice_ids += ExteriorLine.search([
                 ('dgii_report_id', '=', report.id)
             ]).mapped('invoice_id')
+            # One write per status: a write on account.move per invoice is very slow
+            by_status = {'done': self.env['account.move'], 'normal': self.env['account.move']}
             for inv in invoice_ids:
-                if (inv.payment_state in ['paid', 'in_payment'] or inv.state == 'cancel') and \
-                        self._include_in_current_report(inv):
-                    inv.fiscal_status = 'done'
-                    continue
-
-                if self._has_withholding(inv):
-                    inv.fiscal_status = 'normal'
+                if (
+                    (inv.payment_state in ['paid', 'in_payment'] or inv.state == 'cancel')
+                    and self._include_in_current_report(inv)
+                ):
+                    status = 'done'
                 else:
-                    inv.fiscal_status = 'done'
+                    status = 'normal' if self._has_withholding(inv) else 'done'
+                by_status[status] |= inv
+            for status, invoices in by_status.items():
+                invoices.filtered(lambda i: i.fiscal_status != status).write({'fiscal_status': status})
 
     
     def state_sent(self):
         for report in self:
-            report._invoice_status_sent()
+            report._with_group_companies()._invoice_status_sent()
             report.state = 'sent'
 
     def get_606_list_view(self):
