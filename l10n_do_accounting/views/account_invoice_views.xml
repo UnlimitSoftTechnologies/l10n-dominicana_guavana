@@ -46,14 +46,14 @@
             <xpath expr="//form/sheet/group/group[@id='header_left_group']/label[@for='ref']"
                 position="attributes">
                 <attribute name="invisible">
-                    is_l10n_do_fiscal_invoice or move_type not in ('in_invoice', 'in_receipt', 'in_refund')
+                    not ref or is_l10n_do_fiscal_invoice or move_type not in ('in_invoice', 'in_receipt', 'in_refund')
                 </attribute>
             </xpath>
 
             <xpath expr="//form/sheet/group/group[@id='header_left_group']/field[@name='ref']"
                 position="attributes">
                 <attribute name="invisible">
-                    is_l10n_do_fiscal_invoice or move_type not in ('in_invoice', 'in_receipt', 'in_refund')
+                    not ref or is_l10n_do_fiscal_invoice or move_type not in ('in_invoice', 'in_receipt', 'in_refund')
                 </attribute>
             </xpath>
 
@@ -81,20 +81,21 @@
                     readonly="state != 'draft'" />
 
                 <field name="expense_type"
-                    invisible="move_type not in ('in_invoice', 'in_refund') or not is_l10n_do_fiscal_invoice"
-                    required="is_l10n_do_fiscal_invoice and move_type in ('in_invoice', 'in_refund')"
+                    invisible="move_type not in ['in_invoice', 'in_refund'] or not is_l10n_do_fiscal_invoice"
+                    required="is_l10n_do_fiscal_invoice and move_type in ['in_invoice', 'in_refund']"
                     readonly="state != 'draft'" />
 
                 <field name="ref" string="NCF" readonly="1"
-                    invisible="not ref or not assigned_sequence" />
+                    invisible="not is_l10n_do_fiscal_invoice or not ref or not assigned_sequence" />
 
-                <field name="ref" string="NCF" invisible="assigned_sequence or not fiscal_type_id"
+                <field name="ref" string="NCF"
+                    invisible="not is_l10n_do_fiscal_invoice or assigned_sequence or not fiscal_type_id"
                     required="is_l10n_do_fiscal_invoice and not assigned_sequence"
                     readonly="state != 'draft'" />
 
                 <field name="origin_out"
-                    invisible="move_type not in ('out_refund', 'in_refund') or not is_debit_note"
-                    required="move_type in ('out_refund', 'in_refund') or is_l10n_do_fiscal_invoice and is_debit_note"
+                    invisible="move_type not in ['out_refund', 'in_refund'] or not is_debit_note"
+                    required="move_type in ['out_refund', 'in_refund'] or is_l10n_do_fiscal_invoice and is_debit_note"
                     readonly="state != 'draft'" />
 
                 <field name="ncf_expiration_date" readonly="1"
@@ -115,6 +116,10 @@
 
             <xpath expr="//field[@name='ref']" position="attributes">
                 <attribute name="string">NCF</attribute>
+                <attribute name="optional">show</attribute>
+            </xpath>
+
+            <xpath expr="//field[@name='amount_residual_signed']" position="attributes">
                 <attribute name="optional">show</attribute>
             </xpath>
 

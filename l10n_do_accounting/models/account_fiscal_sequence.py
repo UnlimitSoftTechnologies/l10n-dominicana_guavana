@@ -3,7 +3,7 @@
 
 import pytz
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError, UserError
@@ -38,11 +38,11 @@ class AccountFiscalSequence(models.Model):
 
     expiration_date = fields.Date(
         required=True,
-        readonly=True,
         tracking=True,
-        default=datetime.strptime(
-            str(int(str(fields.Date.today())[0:4]) + 1) + "-12-31", "%Y-%m-%d"
-        ).date(),
+        compute="_compute_expiration_date",
+        store=True,
+        readonly=False,
+        precompute=True,
     )
 
     fiscal_type_id = fields.Many2one(
@@ -193,6 +193,19 @@ class AccountFiscalSequence(models.Model):
                 limit=1,
             )
             self.sequence_start = fs_id.sequence_end + 1 if fs_id else 1
+
+    @api.depends("fiscal_type_id")
+    def _compute_expiration_date(self):
+        """
+        B (paper) NCF expire at the end of next year, E (e-CF) one year later
+        """
+        year = get_l10n_do_datetime().year
+        for rec in self:
+            # Never move the date of a sequence that is already confirmed
+            if rec.state != "draft" and rec.expiration_date:
+                continue
+            years = 2 if (rec.fiscal_type_id.prefix or "").startswith("E") else 1
+            rec.expiration_date = date(year + years, 12, 31)
 
     @api.constrains("fiscal_type_id", "state")
     def _validate_unique_active_type(self):
@@ -401,9 +414,17 @@ class AccountFiscalType(models.Model):
         string="Name",
         required=True,
         copy=False,
+        translate=True,
     )
 
     active = fields.Boolean(string="Active", default=True)
+
+    is_default = fields.Boolean(
+        string="Default",
+        copy=False,
+        help="Fiscal type used by default in sales (invoices and PoS) for the "
+        "customers that do not have one. Only one can be the default.",
+    )
 
     sequence = fields.Integer(
         string="Sequence",
@@ -473,6 +494,43 @@ class AccountFiscalType(models.Model):
                         rec.type, rec.prefix or "",
                     )
                 )
+
+    @api.constrains("is_default", "type", "active")
+    def _check_is_default(self):
+        for rec in self.filtered("is_default"):
+            if rec.type != "out_invoice" or not rec.active:
+                raise ValidationError(
+                    _("The default Fiscal Type must be an active sales one.")
+                )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        records = super().create(vals_list)
+        records._unset_other_defaults()
+        return records
+
+    def write(self, vals):
+        res = super().write(vals)
+        if vals.get("is_default"):
+            self._unset_other_defaults()
+        return res
+
+    def _unset_other_defaults(self):
+        """Only one Fiscal Type can be the default: the last one set wins."""
+        defaults = self.filtered("is_default")
+        if len(defaults) > 1:
+            raise ValidationError(_("Only one Fiscal Type can be the default."))
+        if defaults:
+            self.with_context(active_test=False).search(
+                [("is_default", "=", True), ("id", "!=", defaults.id)]
+            ).write({"is_default": False})
+
+    @api.model
+    def _get_default_sale_type(self):
+        """The default sales Fiscal Type, or the B02 one while none is set."""
+        return self.search([("is_default", "=", True)], limit=1) or self.search(
+            [("type", "=", "out_invoice"), ("prefix", "=", "B02")], limit=1
+        )
 
     @api.depends("type")
     def _compute_journal_type(self):

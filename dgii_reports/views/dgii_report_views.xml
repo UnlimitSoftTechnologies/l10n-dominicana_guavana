@@ -11,7 +11,7 @@
                     <button name="generate_report" string="Generate Statements" type="object"
                         class="oe_highlight" invisible="state != 'draft' or not active" />
 
-                    <button name="generate_report" string="Generate Statements" type="object"
+                    <button name="generate_report" string="Regenerate Statements" type="object"
                         invisible="state != 'generated' or not active" />
 
                     <button name="state_sent" string="Set as sent" type="object"
@@ -30,7 +30,7 @@
                     </div>
                     <group>
                         <group>
-                            <field name="name" placeholder="MM/YYYY" readonly="state != 'draft'" />
+                            <field name="name" widget="dgii_period" placeholder="MM/YYYY" readonly="state != 'draft'" />
                             <field name="start_date" invisible="not start_date" />
                             <field name="end_date" invisible="not end_date" />
                             <field name="previous_balance" readonly="1" />
