@@ -8,7 +8,7 @@
     'license': 'LGPL-3',
     'website': "https://github.com/odoo-dominicana",
     'category': 'Localization',
-    'version': '18.0.0.0.4',
+    'version': '20.0.0.0.0',
     'depends': [
         'base',
         'point_of_sale',

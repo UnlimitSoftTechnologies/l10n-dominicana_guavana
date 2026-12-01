@@ -13,7 +13,7 @@
     'website': "https://www.guavana.com",
     'license': 'LGPL-3',
     'category': 'Localization',
-    'version': '18.0.0.0.0',
+    'version': '20.0.0.0.0',
     'depends': [
         'base',
         'contacts',
