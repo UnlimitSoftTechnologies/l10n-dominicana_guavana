@@ -20,7 +20,7 @@ class PosConfig(models.Model):
             ('days', 'Days'),
         ],
         string='Limit order history',
-        default='all',
+        default='days',
         help="""
         This field allows you to limit the number of orders that are showed in the PoS:
             - All orders: All orders will be showed.
@@ -29,14 +29,14 @@ class PosConfig(models.Model):
     )
     l10n_do_type_limit_order_history_days = fields.Integer(
         string='Days',
-        default=30,
+        default=7,
     )
     allow_empty_orders = fields.Boolean(
         default=False, string="Allow empty orders", 
         help="If checked, the PoS will allow to validate orders with no products."
     )
 
-    @api.constrains('l10n_do_type_limit_order_history_days')
+    @api.constrains('l10n_do_type_limit_order_history', 'l10n_do_type_limit_order_history_days')
     def _check_l10n_do_type_limit_order_history(self):
         for record in self:
             if record.l10n_do_type_limit_order_history == 'days' and record.l10n_do_type_limit_order_history_days <= 0:
