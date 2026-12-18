@@ -554,7 +554,7 @@
                 <filter string="ISR withholding" name="withholding"
                     domain="[('income_withholding', '!=', 0)]" />
                 <!-- Groups -->
-                <group expand="0" string="Group By">
+                <group>
                     <filter string="Contact" name="invoice_partner_id" domain="[]"
                         context="{'group_by':'invoice_partner_id'}" />
                     <filter string="Identification type" name="identification_type" domain="[]"
@@ -593,7 +593,7 @@
                 <filter string="ISR withholding" name="withholding"
                     domain="[('third_income_withholding', '!=', 0)]" />
                 <!-- Groups -->
-                <group expand="0" string="Group By">
+                <group>
                     <filter string="Contact" name="invoice_partner_id" domain="[]"
                         context="{'group_by':'invoice_partner_id'}" />
                     <filter string="Identification type" name="identification_type" domain="[]"
@@ -614,7 +614,7 @@
                 <field name="invoice_partner_id" />
                 <field name="fiscal_invoice_number" />
                 <!-- Groups -->
-                <group expand="0" string="Group By">
+                <group>
                     <filter string="Contact" name="invoice_partner_id" domain="[]"
                         context="{'group_by':'invoice_partner_id'}" />
                     <filter string="Annulation type" name="annulation_type" domain="[]"

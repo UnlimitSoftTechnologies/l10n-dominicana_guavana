@@ -32,8 +32,7 @@
     'data': [
         'data/invoice_service_type_detail_data.xml',
         'data/account_tax_data.xml',
-        'security/ir.model.access.csv',
-        'security/ir_rule.xml',
+        'security/ir.access.csv',
         # Identify what this can be uded for
         # 'views/res_partner_views.xml',
         'views/account_account_views.xml',

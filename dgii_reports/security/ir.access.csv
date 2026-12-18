@@ -1,0 +1,10 @@
+id,name,model_id,group_id/id,operation,domain
+access_invoice_service_type_detail,access_invoice_service_type_detail,invoice.service.type.detail,account.group_account_invoice,r,
+access_dgii_reports_purchase_line,access_dgii_reports_purchase_line,dgii.reports.purchase.line,account.group_account_user,crud,
+access_dgii_reports_sale_line,access_dgii_reports_sale_line,dgii.reports.sale.line,account.group_account_user,crud,
+access_dgii_cancel_report_line,access_dgii_reports_cancel_line,dgii.reports.cancel.line,account.group_account_user,crud,
+access_dgii_exterior_report_line,access_dgii_reports_exterior_line,dgii.reports.exterior.line,account.group_account_user,crud,
+access_dgii_reports,access_dgii_reports,dgii.reports,account.group_account_user,cru,
+access_dgii_report_regenerate_wizard,access_dgii_report_regenerate_wizard,dgii.report.regenerate.wizard,account.group_account_user,crud,
+access_dgii_reports_it1_line,access_dgii_reports_it1_line,dgii.reports.it1.line,account.group_account_user,crud,
+dgii_reports_rule,DGII Reports multi-company,dgii.reports,,crud,"[('company_id', 'in', company_ids)]"
