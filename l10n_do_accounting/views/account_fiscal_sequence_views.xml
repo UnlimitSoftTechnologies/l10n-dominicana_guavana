@@ -19,7 +19,7 @@
                     <field name="can_be_queue" invisible="1" />
                     <div class="oe_button_box" name="button_box">
                         <button class="oe_stat_button" name="action_view_sequence"
-                            icon="fa-arrow-right" type="object" groups="base.group_system"
+                            icon="east" type="object" groups="base.group_system"
                             invisible="not sequence_id">
                             <span class="o_stat_text">Sequence</span>
                         </button>
