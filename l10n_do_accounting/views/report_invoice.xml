@@ -3,18 +3,13 @@
 
   <template id="report_invoice_document_inherit" inherit_id="account.report_invoice_document">
 
-    <xpath expr="//div[hasclass('row')]" position="replace" />
-
     <!--
       The top of the page is printed in the body, so it looks the same with every layout:
       the data of the company and of the e-CF in one row (as in the printed model of the DGII)
       and the customer right under it. The layout only keeps its logo.
+      The generic row of dates and references is replaced by it in a fiscal invoice.
     -->
-    <xpath expr="//div[hasclass('page')]/t[@t-set='layout_document_title']" position="attributes">
-      <attribute name="t-if">not o.is_l10n_do_fiscal_invoice</attribute>
-    </xpath>
-
-    <xpath expr="//div[hasclass('page')]/t[@t-set='layout_document_title']" position="after">
+    <xpath expr="//div[hasclass('page')]/div[hasclass('oe_structure')]" position="after">
       <t t-if="o.is_l10n_do_fiscal_invoice">
         <t t-call="l10n_do_accounting.complete_fiscal_info" />
       </t>
@@ -30,15 +25,7 @@
       </div>
     </xpath>
 
-    <xpath expr="//div[@name='reference']" position="attributes">
-      <attribute name="t-if">not o.is_l10n_do_fiscal_invoice</attribute>
-    </xpath>
-
-    <xpath expr="//div[@name='invoice_date']" position="attributes">
-      <attribute name="t-if">not o.is_l10n_do_fiscal_invoice</attribute>
-    </xpath>
-
-    <xpath expr="//div[@name='due_date']" position="attributes">
+    <xpath expr="//div[@id='informations']" position="attributes">
       <attribute name="t-if">not o.is_l10n_do_fiscal_invoice</attribute>
     </xpath>
 

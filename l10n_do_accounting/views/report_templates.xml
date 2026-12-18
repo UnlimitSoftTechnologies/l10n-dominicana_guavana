@@ -54,7 +54,7 @@
                     <span t-out="o.company_id.parent_id.name or o.company_id.name" />
                 </strong>
                 <div t-if="o.company_id.vat">
-                    <t t-esc="o.company_id.country_id.vat_label or 'Tax ID'" />: <span
+                    <t t-out="o.company_id.country_id.vat_label or 'Tax ID'" />: <span
                         t-field="o.company_id.vat" />
                 </div>
                 <div t-field="o.company_id.partner_id"
@@ -75,50 +75,14 @@
     </template>
 
     <!--
-        Every layout of the company prints its own data of the company in its header
-        (div name="company_address"). In a fiscal invoice they are printed at the top of the
-        invoice, so the layout keeps only its logo. One inheritance for each layout; they
-        do the same. The layout is also used by reports whose "o" is not an invoice (it can
-        be the company), so the model is checked before asking for the fiscal field.
+        Every layout prints the data of the company in its header
+        (web.company_address_list). In a fiscal invoice they are printed at the top of the
+        invoice (see complete_fiscal_info), so the layout keeps only its logo. The layout is
+        also used by reports whose "o" is not an invoice (it can be the company), so the model
+        is checked before asking for the fiscal field.
     -->
-    <template id="external_layout_standard_inherited" inherit_id="web.external_layout_standard">
-        <xpath expr="//div[@name='company_address']" position="attributes">
-            <attribute name="t-if">not (o and o._name == 'account.move' and o.is_l10n_do_fiscal_invoice)</attribute>
-        </xpath>
-    </template>
-
-    <template id="external_layout_boxed_inherited" inherit_id="web.external_layout_boxed">
-        <xpath expr="//div[@name='company_address']" position="attributes">
-            <attribute name="t-if">not (o and o._name == 'account.move' and o.is_l10n_do_fiscal_invoice)</attribute>
-        </xpath>
-    </template>
-
-    <template id="external_layout_bold_inherited" inherit_id="web.external_layout_bold">
-        <xpath expr="//div[@name='company_address']" position="attributes">
-            <attribute name="t-if">not (o and o._name == 'account.move' and o.is_l10n_do_fiscal_invoice)</attribute>
-        </xpath>
-    </template>
-
-    <template id="external_layout_striped_inherited" inherit_id="web.external_layout_striped">
-        <xpath expr="//div[@name='company_address']" position="attributes">
-            <attribute name="t-if">not (o and o._name == 'account.move' and o.is_l10n_do_fiscal_invoice)</attribute>
-        </xpath>
-    </template>
-
-    <template id="external_layout_folder_inherited" inherit_id="web.external_layout_folder">
-        <xpath expr="//div[@name='company_address']" position="attributes">
-            <attribute name="t-if">not (o and o._name == 'account.move' and o.is_l10n_do_fiscal_invoice)</attribute>
-        </xpath>
-    </template>
-
-    <template id="external_layout_wave_inherited" inherit_id="web.external_layout_wave">
-        <xpath expr="//div[@name='company_address']" position="attributes">
-            <attribute name="t-if">not (o and o._name == 'account.move' and o.is_l10n_do_fiscal_invoice)</attribute>
-        </xpath>
-    </template>
-
-    <template id="external_layout_bubble_inherited" inherit_id="web.external_layout_bubble">
-        <xpath expr="//div[@name='company_address']" position="attributes">
+    <template id="company_address_list_fiscal" inherit_id="web.company_address_list">
+        <xpath expr="//ul[@name='company_address_list']" position="attributes">
             <attribute name="t-if">not (o and o._name == 'account.move' and o.is_l10n_do_fiscal_invoice)</attribute>
         </xpath>
     </template>

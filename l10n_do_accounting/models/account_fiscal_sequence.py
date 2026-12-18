@@ -262,13 +262,13 @@ class AccountFiscalSequence(models.Model):
             raise UserError(_("You cannot duplicate a Fiscal Sequence."))
         return super(AccountFiscalSequence, self).copy(default=default)
 
-    def name_get(self):
-        result = []
+    @api.depends("name", "fiscal_type_id.name")
+    def _compute_display_name(self):
         for sequence in self:
-            result.append(
-                (sequence.id, "%s - %s" % (sequence.name, sequence.fiscal_type_id.name))
+            sequence.display_name = "%s - %s" % (
+                sequence.name,
+                sequence.fiscal_type_id.name,
             )
-        return result
 
     def action_view_sequence(self):
         self.ensure_one()

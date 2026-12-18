@@ -98,7 +98,7 @@
                 <filter name="credit_note" string="Credit Note"
                     domain="[('type','=','credit_note')]" />
                 <filter name="debit_note" string="Debit Note" domain="[('type','=','debit_note')]" />
-                <group expand="0" string="Group By">
+                <group>
                     <filter name="type" string="Type" domain="[]"
                         context="{'group_by':'fiscal_type_id'}" />
                     <filter name="state" string="State" domain="[]" context="{'group_by':'state'}" />

@@ -1,0 +1,7 @@
+id,name,model_id,group_id/id,operation,domain
+account_fiscal_sequence_user,account.fiscal.sequence user,account.fiscal.sequence,account.group_account_invoice,r,
+account_fiscal_sequence_manager,account.fiscal.sequence manager,account.fiscal.sequence,account.group_account_manager,cru,
+account_fiscal_sequence_type_user,account.fiscal.type user,account.fiscal.type,base.group_user,r,
+account_fiscal_sequence_type_manager,account.fiscal.type manager,account.fiscal.type,account.group_account_manager,cru,
+account_fiscal_sequence_validate_wizard_manager,account.fiscal.sequence.validate.wizard,account.fiscal.sequence.validate_wizard,account.group_account_manager,crud,
+access_account_invoice_cancel,account.invoice.cancel,account.invoice.cancel,base.group_user,crud,

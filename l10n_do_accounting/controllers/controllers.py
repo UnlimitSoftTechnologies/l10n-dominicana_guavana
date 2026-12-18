@@ -39,9 +39,9 @@ class Odoojs(http.Controller):
     def index(self, **kwargs):
         term = kwargs.get("term", False)
         query_dgii_wsmovil = request.env['ir.config_parameter'].sudo(
-        ).get_param('dgii.wsmovil')
+        ).get_bool('dgii.wsmovil')
 
-        if term and query_dgii_wsmovil == 'True':
+        if term and query_dgii_wsmovil:
             if term.isdigit() and len(term) in [9, 11]:
                 result = rnc.check_dgii(term)
             else:
