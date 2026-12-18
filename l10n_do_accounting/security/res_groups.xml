@@ -13,6 +13,11 @@
         <field name="group_ids" eval="[(4,ref('l10n_do_accounting.credit_note_group'))]"/>
     </record>
 
+    <function model="res.groups" name="write">
+        <value eval="[ref('account.group_account_user')]"/>
+        <value eval="{'user_ids': [(4, ref('base.user_admin'))]}"/>
+    </function>
+
     <record id="account.group_account_user" model="res.groups">
         <field name="implied_ids" eval="[(4, ref('l10n_do_accounting.credit_note_group'))]"/>
     </record>
