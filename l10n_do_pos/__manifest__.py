@@ -16,7 +16,7 @@
         'l10n_do_accounting',
     ],
     'data': [
-        'security/ir.model.access.csv',
+        'security/ir.access.csv',
         'data/data.xml',
         'views/res_config_settings_views.xml',
         'views/pos_order_views.xml',
