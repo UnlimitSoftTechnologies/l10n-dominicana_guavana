@@ -389,10 +389,11 @@ class AccountInvoice(models.Model):
                     )
                     self.fiscal_type_id = fiscal_refund[0] if fiscal_refund else False
                 else:
-                    self.fiscal_type_id = (
-                        self.partner_id.sale_fiscal_type_id
-                        or fiscal_type_object._get_default_sale_type()
-                    )
+                    # A fiscal type that was deactivated is not offered any more
+                    partner_fiscal_type = self.partner_id.sale_fiscal_type_id
+                    if not partner_fiscal_type.active:
+                        partner_fiscal_type = fiscal_type_object._get_default_sale_type()
+                    self.fiscal_type_id = partner_fiscal_type
 
             elif self.partner_id and self.move_type == "in_invoice":
                 self.expense_type = self.partner_id.expense_type
