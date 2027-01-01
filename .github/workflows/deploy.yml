@@ -1,25 +1,20 @@
+# Runs on the server itself: a self-hosted runner with the label of its environment.
 name: Deploy
 on:
   push:
-    branches: ["18.0_release"]
+    branches: ["18.0_release", "18.0"]
 
 concurrency:
-  group: deploy-testing
+  group: deploy-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
-    environment: testing
+    runs-on: [self-hosted, "${{ github.ref_name == '18.0' && 'production' || 'testing' }}"]
+    environment: ${{ github.ref_name == '18.0' && 'production' || 'testing' }}
     steps:
-      - name: Run deploy.sh on the server
+      - name: Run deploy.sh
         env:
-          SSH_KEY: ${{ secrets.SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-          TARGET: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}
-        run: |
-          install -m 700 -d ~/.ssh
-          install -m 600 /dev/null ~/.ssh/id
-          echo "$SSH_KEY" > ~/.ssh/id
-          echo "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/id "$TARGET" 'bash /opt/odoo/repo/deploy/deploy.sh'
+          # Repository variable, only needed if the clone is somewhere else.
+          DEPLOY_SCRIPT: ${{ vars.DEPLOY_SCRIPT || '/opt/odoo/repo/deploy/deploy.sh' }}
+        run: bash "$DEPLOY_SCRIPT"

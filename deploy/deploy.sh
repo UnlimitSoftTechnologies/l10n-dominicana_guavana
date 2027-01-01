@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Backs up database and filestore, updates the code and the installed modules of the
-# repositories and restarts Odoo. If the update or the start fails, everything is restored.
+# Run by the Deploy workflow on a self-hosted runner. With new commits in DEPLOY_BRANCH (.env) it backs up database and filestore, updates the
+# code and the installed modules and restarts Odoo. If that fails, everything is restored.
 set -Eeuo pipefail
 
 KEEP=5
@@ -44,9 +44,13 @@ restore() {
 rollback() {
     trap - ERR INT TERM
     echo "Deploy failed, restoring ${previous[*]}" >&2
+    # These commits are not tried again.
+    echo "${target[*]}" > .failed
     if restore; then
         echo "Previous version restored" >&2
     else
+        # Stops the next runs: a backup of a half restored database is worth nothing.
+        touch .broken
         echo "ROLLBACK FAILED. Restore by hand from $dump and $files" >&2
     fi
     exit 1
@@ -65,19 +69,39 @@ main() {
     set -a; . ./.env; set +a
     # This repository and the ones of EXTRA_REPOS (.env), as paths relative to deploy/.
     REPOS=(.. ${EXTRA_REPOS:-})
+    branch=${DEPLOY_BRANCH:-18.0_release}
 
     # A push to each repository starts a deploy: the second one waits.
     exec 9> .lock
     flock 9
 
+    if [[ -e .broken ]]; then
+        echo "The last restore failed. Fix it by hand and delete deploy/.broken" >&2
+        exit 1
+    fi
+
     previous=()
+    target=()
+    local new=
     local repo
     for repo in "${REPOS[@]}"; do
         # rollback does "git reset --hard": never run over changes made on the server.
         git -C "$repo" diff --quiet HEAD || { echo "Local changes in $repo" >&2; exit 1; }
-        git -C "$repo" fetch origin 18.0_release
+        # Never merge the deploy branch into another one.
+        [[ $(git -C "$repo" branch --show-current) == "$branch" ]] ||
+            { echo "$repo is not on the branch $branch" >&2; exit 1; }
+        git -C "$repo" fetch -q origin "$branch"
         previous+=("$(git -C "$repo" rev-parse HEAD)")
+        target+=("$(git -C "$repo" rev-parse "origin/$branch")")
+        git -C "$repo" merge-base --is-ancestor "origin/$branch" HEAD || new=1
     done
+    [[ -n $new ]] || exit 0
+    # Running the workflow again must not look like a successful deploy.
+    if [[ -e .failed && $(< .failed) == "${target[*]}" ]]; then
+        echo "These commits already failed. Push a fix or delete deploy/.failed" >&2
+        exit 1
+    fi
+    echo "$(date '+%F %T') deploying ${target[*]}"
     old_image=$(docker images -q odoo-do:latest)
     [[ -z $old_image ]] || docker tag odoo-do:latest odoo-do:previous
     dc build --pull
@@ -96,7 +120,7 @@ main() {
 
     trap rollback ERR INT TERM
     for repo in "${REPOS[@]}"; do
-        git -C "$repo" merge --ff-only origin/18.0_release
+        git -C "$repo" merge --ff-only "origin/$branch"
     done
     # Again: the merge may have changed the Dockerfile.
     dc build
@@ -107,6 +131,8 @@ main() {
     dc up -d odoo
     healthy
     trap - ERR INT TERM
+    rm -f .failed
+    echo "$(date '+%F %T') deployed"
 
     local pattern
     for pattern in '*.dump' '*-filestore.tar.gz'; do

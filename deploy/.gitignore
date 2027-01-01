@@ -2,5 +2,7 @@
 odoo.conf
 backups/
 .lock
+.failed
+.broken
 compose.override.yml
 extra-requirements.txt
