@@ -52,9 +52,12 @@ docker compose up -d
 4. Publicar con nginx y HTTPS: `/websocket` a `127.0.0.1:8072` y el resto a `127.0.0.1:8069`.
 5. Crear en GitHub los secrets `SSH_HOST`, `SSH_USER`, `SSH_KEY` y `SSH_KNOWN_HOSTS`.
 
-Cada push a `18.0` ejecuta `deploy/deploy.sh` en el servidor: respalda la base de datos, descarga el código,
-actualiza los módulos (`-u`) y reinicia Odoo. Si la actualización falla, Odoo queda detenido.
-El respaldo no incluye los archivos adjuntos (filestore).
+Cada push a `18.0` ejecuta `deploy/deploy.sh` en el servidor: respalda la base de datos y los archivos adjuntos
+(filestore), descarga el código, actualiza los módulos (`-u`) y reinicia Odoo.
+
+Si la actualización o el arranque fallan, el script restaura el código, la imagen, la base de datos y el filestore
+anteriores. Si la restauración también falla, hay que hacerla a mano desde `deploy/backups/`. Se conservan los
+últimos 5 respaldos, en el mismo servidor: conviene copiarlos además a otro sitio.
 
 ## Contribuciones
 

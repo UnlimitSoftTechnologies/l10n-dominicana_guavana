@@ -14,6 +14,7 @@ services:
       retries: 20
   odoo:
     build: .
+    image: odoo-do
     restart: unless-stopped
     depends_on:
       db:
