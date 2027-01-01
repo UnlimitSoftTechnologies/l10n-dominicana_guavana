@@ -1,6 +1,4 @@
-[![License: AGPL-3](https://img.shields.io/badge/licence-LGPL--3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0.html)
-[![Build Status](https://travis-ci.org/odoo-dominicana/l10n-dominicana.svg?branch=16.0-pro)](https://travis-ci.org/odoo-dominicana/l10n-dominicana)
-[![codecov](https://codecov.io/gh/odoo-dominicana/l10n-dominicana/branch/16.0/graph/badge.svg)](https://codecov.io/gh/odoo-dominicana/l10n-dominicana)
+[![License: LGPL-3](https://img.shields.io/badge/licence-LGPL--3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0.html)
 
 # Localización RD para Facturación Fiscal
 
@@ -32,6 +30,31 @@ Principalmente se enfoca en la gestión de los Números de Comprobantes Fiscal (
 
 - Emisión de Facturas Fiscales desde el **Punto de Venta**
 	- **WIP**: compatibilidad con impresoras fiscales
+
+## Despliegue (Odoo 18 con Docker)
+
+Los archivos están en `deploy/`: Odoo 18 (imagen oficial, incluye wkhtmltopdf) y PostgreSQL 15.
+
+Preparación del servidor, una sola vez:
+
+1. Instalar Docker y clonar este repositorio en `/opt/odoo/repo`.
+2. En `deploy/`, copiar `.env.example` a `.env` y `odoo.conf.example` a `odoo.conf`, y poner las contraseñas.
+3. Crear la base de datos:
+
+```bash
+cd /opt/odoo/repo/deploy
+docker compose build --pull
+docker compose up -d --wait db
+docker compose run --rm odoo odoo -d prod -i l10n_do_accounting,l10n_do_rnc,l10n_do_rnc_validation,dgii_reports,l10n_do_pos --load-language=es_DO --stop-after-init
+docker compose up -d
+```
+
+4. Publicar con nginx y HTTPS: `/websocket` a `127.0.0.1:8072` y el resto a `127.0.0.1:8069`.
+5. Crear en GitHub los secrets `SSH_HOST`, `SSH_USER`, `SSH_KEY` y `SSH_KNOWN_HOSTS`.
+
+Cada push a `18.0` ejecuta `deploy/deploy.sh` en el servidor: respalda la base de datos, descarga el código,
+actualiza los módulos (`-u`) y reinicia Odoo. Si la actualización falla, Odoo queda detenido.
+El respaldo no incluye los archivos adjuntos (filestore).
 
 ## Contribuciones
 
