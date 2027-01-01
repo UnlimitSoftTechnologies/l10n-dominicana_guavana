@@ -4,13 +4,13 @@ on:
     branches: ["18.0_release"]
 
 concurrency:
-  group: deploy-production
+  group: deploy-testing
   cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: production
+    environment: testing
     steps:
       - name: Run deploy.sh on the server
         env:
