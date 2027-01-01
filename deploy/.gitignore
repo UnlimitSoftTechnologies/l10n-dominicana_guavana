@@ -1,3 +1,6 @@
 .env
 odoo.conf
 backups/
+.lock
+compose.override.yml
+extra-requirements.txt

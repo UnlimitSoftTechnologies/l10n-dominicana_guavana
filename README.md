@@ -45,7 +45,8 @@ Desde PowerShell, en `deploy\`:
 3. Levantar: `docker compose up -d --build`
 4. Seguir el arranque: `docker compose logs -f odoo` (`Ctrl+C` deja de mostrar el registro, no detiene Odoo).
 5. Abrir `http://localhost:6969` y entrar con `admin` / `admin`. Cambiar esa contraseña.
-6. En Apps, quitar el filtro "Apps" e instalar los módulos `l10n_do_*` y `dgii_reports`.
+6. Poner el país de la compañía en República Dominicana **antes** de instalar nada de contabilidad.
+7. En Apps, quitar el filtro "Apps" e instalar los módulos `l10n_do_*` y `dgii_reports`.
 
 | Acción | Comando |
 |---|---|
@@ -54,6 +55,15 @@ Desde PowerShell, en `deploy\`:
 | Empezar de cero (**borra base de datos y adjuntos**) | `docker compose down -v` |
 
 ### Servidor
+
+### Otros repositorios de addons (opcional)
+
+Para montar otro repositorio, por ejemplo uno privado, clonarlo en el servidor y configurar, sin versionar nada aquí:
+
+- `deploy/compose.override.yml`: el volumen que lo monta en el contenedor.
+- `deploy/odoo.conf`: agregar esa ruta a `addons_path`.
+- `deploy/.env`: `EXTRA_REPOS` con la ruta del clon, para que `deploy.sh` lo actualice y revierta.
+- `deploy/extra-requirements.txt`: sus dependencias de Python, si tiene.
 
 Preparación del servidor, una sola vez:
 

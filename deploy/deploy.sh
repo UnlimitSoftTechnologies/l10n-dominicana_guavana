@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Backs up database and filestore, updates the code and the installed modules of this
-# repository and restarts Odoo. If the update or the start fails, everything is restored.
+# Backs up database and filestore, updates the code and the installed modules of the
+# repositories and restarts Odoo. If the update or the start fails, everything is restored.
 set -Eeuo pipefail
 
 KEEP=5
@@ -21,9 +21,16 @@ healthy() {
     return 1
 }
 
+reset_repos() {
+    local i
+    for i in "${!REPOS[@]}"; do
+        git -C "${REPOS[i]}" reset --hard "${previous[i]}" || return 1
+    done
+}
+
 restore() {
     dc stop odoo &&
-        git reset --hard "$previous" &&
+        reset_repos &&
         { [[ -z $old_image ]] || docker tag odoo-do:previous odoo-do:latest; } &&
         dc exec -T db pg_restore -U odoo --clean --if-exists --create --exit-on-error \
             -d postgres < "$dump" &&
@@ -36,7 +43,7 @@ restore() {
 
 rollback() {
     trap - ERR INT TERM
-    echo "Deploy failed, restoring $previous" >&2
+    echo "Deploy failed, restoring ${previous[*]}" >&2
     if restore; then
         echo "Previous version restored" >&2
     else
@@ -56,12 +63,21 @@ abort_backup() {
 main() {
     cd "$(dirname "$(readlink -f "$0")")"
     set -a; . ./.env; set +a
+    # This repository and the ones of EXTRA_REPOS (.env), as paths relative to deploy/.
+    REPOS=(.. ${EXTRA_REPOS:-})
 
-    # rollback does "git reset --hard": never run over changes made on the server.
-    git diff --quiet HEAD || { echo "The server has local changes" >&2; exit 1; }
+    # A push to each repository starts a deploy: the second one waits.
+    exec 9> .lock
+    flock 9
 
-    git fetch origin 18.0
-    previous=$(git rev-parse HEAD)
+    previous=()
+    local repo
+    for repo in "${REPOS[@]}"; do
+        # rollback does "git reset --hard": never run over changes made on the server.
+        git -C "$repo" diff --quiet HEAD || { echo "Local changes in $repo" >&2; exit 1; }
+        git -C "$repo" fetch origin 18.0
+        previous+=("$(git -C "$repo" rev-parse HEAD)")
+    done
     old_image=$(docker images -q odoo-do:latest)
     [[ -z $old_image ]] || docker tag odoo-do:latest odoo-do:previous
     dc build --pull
@@ -79,9 +95,14 @@ main() {
     tar -tzf "$files" > /dev/null
 
     trap rollback ERR INT TERM
-    git merge --ff-only origin/18.0
+    for repo in "${REPOS[@]}"; do
+        git -C "$repo" merge --ff-only origin/18.0
+    done
+    # Again: the merge may have changed the Dockerfile.
+    dc build
     # -u reloads Python, XML, CSV and views; modules that are not installed are ignored.
-    modules=$(cd .. && ls */__manifest__.py | cut -d/ -f1 | paste -sd,)
+    modules=$(for repo in "${REPOS[@]}"; do (cd "$repo" && ls */__manifest__.py); done |
+        cut -d/ -f1 | paste -sd,)
     dc run --rm -T odoo odoo -d "$ODOO_DB" -u "$modules" --stop-after-init --no-http
     dc up -d odoo
     healthy
