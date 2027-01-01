@@ -15,6 +15,8 @@ services:
   odoo:
     build: .
     image: odoo-do
+    # Creates the database with the base modules on the first start; does nothing on later ones.
+    command: odoo -d ${ODOO_DB:?set it in .env} -i base --without-demo=all
     restart: unless-stopped
     depends_on:
       db:
@@ -24,8 +26,8 @@ services:
       USER: odoo
       PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "127.0.0.1:8069:8069"
-      - "127.0.0.1:8072:8072"
+      - "127.0.0.1:6969:8069"
+      - "127.0.0.1:7272:8072"
     volumes:
       - ..:/mnt/extra-addons:ro
       - ./odoo.conf:/etc/odoo/odoo.conf:ro

@@ -35,21 +35,41 @@ Principalmente se enfoca en la gestión de los Números de Comprobantes Fiscal (
 
 Los archivos están en `deploy/`: Odoo 18 (imagen oficial, incluye wkhtmltopdf) y PostgreSQL 15.
 
+### Probar en la PC (Docker Desktop)
+
+Desde PowerShell, en `deploy\`:
+
+1. Copiar `.env.example` a `.env` y `odoo.conf.example` a `odoo.conf`.
+2. Poner una contraseña en `POSTGRES_PASSWORD` (`.env`) y el hash de la contraseña maestra en `admin_passwd`
+   (`odoo.conf`).
+3. Levantar: `docker compose up -d --build`
+4. Seguir el arranque: `docker compose logs -f odoo` (`Ctrl+C` deja de mostrar el registro, no detiene Odoo).
+5. Abrir `http://localhost:6969` y entrar con `admin` / `admin`. Cambiar esa contraseña.
+6. En Apps, quitar el filtro "Apps" e instalar los módulos `l10n_do_*` y `dgii_reports`.
+
+| Acción | Comando |
+|---|---|
+| Detener | `docker compose down` |
+| Aplicar cambios de un módulo | `docker compose run --rm odoo odoo -d prod -u <modulo> --stop-after-init` y `docker compose restart odoo` |
+| Empezar de cero (**borra base de datos y adjuntos**) | `docker compose down -v` |
+
+### Servidor
+
 Preparación del servidor, una sola vez:
 
 1. Instalar Docker y clonar este repositorio en `/opt/odoo/repo`.
 2. En `deploy/`, copiar `.env.example` a `.env` y `odoo.conf.example` a `odoo.conf`, y poner las contraseñas.
-3. Crear la base de datos:
+3. Levantar Odoo:
 
 ```bash
 cd /opt/odoo/repo/deploy
-docker compose build --pull
-docker compose up -d --wait db
-docker compose run --rm odoo odoo -d prod -i l10n_do_accounting,l10n_do_rnc,l10n_do_rnc_validation,dgii_reports,l10n_do_pos --load-language=es_DO --stop-after-init
-docker compose up -d
+docker compose up -d --build
 ```
 
-4. Publicar con nginx y HTTPS: `/websocket` a `127.0.0.1:8072` y el resto a `127.0.0.1:8069`.
+En el primer arranque se crea la base de datos (`ODOO_DB` de `.env`) con los módulos base de Odoo,
+sin datos de demostración. Los módulos de este repositorio se instalan después desde Apps.
+
+4. Publicar con nginx y HTTPS: `/websocket` a `127.0.0.1:7272` y el resto a `127.0.0.1:6969`.
 5. Crear en GitHub los secrets `SSH_HOST`, `SSH_USER`, `SSH_KEY` y `SSH_KNOWN_HOSTS`.
 
 Cada push a `18.0` ejecuta `deploy/deploy.sh` en el servidor: respalda la base de datos y los archivos adjuntos
