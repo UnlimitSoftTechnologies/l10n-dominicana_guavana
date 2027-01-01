@@ -389,7 +389,10 @@ class AccountInvoice(models.Model):
                     )
                     self.fiscal_type_id = fiscal_refund[0] if fiscal_refund else False
                 else:
-                    self.fiscal_type_id = self.partner_id.sale_fiscal_type_id
+                    self.fiscal_type_id = (
+                        self.partner_id.sale_fiscal_type_id
+                        or fiscal_type_object._get_default_sale_type()
+                    )
 
             elif self.partner_id and self.move_type == "in_invoice":
                 self.expense_type = self.partner_id.expense_type
@@ -562,28 +565,54 @@ class AccountInvoice(models.Model):
 
         return res
 
-    def action_invoice_cancel(self):
-        # if self.journal_id.l10n_do_fiscal_journal:
-        fiscal_invoice = self.filtered(
-            lambda inv: inv.journal_id.l10n_do_fiscal_journal
+    def _l10n_do_has_ncf(self):
+        """Invoice from a fiscal journal that already has an NCF assigned."""
+        self.ensure_one()
+        return bool(
+            self.is_l10n_do_fiscal_invoice and self.is_invoice() and self.ref
         )
-        if len(fiscal_invoice) > 1:
+
+    def action_invoice_cancel(self):
+        """Open the annulation wizard for the invoice that has an NCF."""
+        ncf_invoice = self.filtered(lambda inv: inv._l10n_do_has_ncf())
+        if len(ncf_invoice) > 1:
+            raise ValidationError(
+                _("You cannot cancel multiple fiscal invoices at a time.")
+            )
+        if not ncf_invoice:
+            return False
+
+        action = self.env["ir.actions.act_window"]._for_xml_id(
+            "l10n_do_accounting.action_account_invoice_cancel"
+        )
+        action["context"] = {
+            "active_model": "account.move",
+            "active_id": ncf_invoice.id,
+            "active_ids": ncf_invoice.ids,
+        }
+        return action
+
+    def button_cancel(self):
+        # The flag is passed by context (not as an argument) because other
+        # modules override button_cancel() without accepting extra parameters.
+        if self.env.context.get("l10n_do_force_cancel"):
+            return super().button_cancel()
+
+        ncf_invoices = self.filtered(lambda inv: inv._l10n_do_has_ncf())
+        if not ncf_invoices:
+            return super().button_cancel()
+
+        if len(ncf_invoices) > 1:
             raise ValidationError(
                 _("You cannot cancel multiple fiscal invoices at a time.")
             )
 
-        if fiscal_invoice:
-            action = self.env.ref(
-                "l10n_do_accounting.action_account_invoice_cancel"
-            ).read()[0]
-            action["context"] = {"default_invoice_id": fiscal_invoice.id}
-            return action
+        # Invoices without NCF follow the standard Odoo cancellation flow
+        others = self - ncf_invoices
+        if others:
+            super(AccountInvoice, others).button_cancel()
 
-    def button_cancel(self, force_cancel=False):
-        if self.journal_id.l10n_do_fiscal_journal and force_cancel == False:
-            return self.action_invoice_cancel()
-        else:
-            return super(AccountInvoice, self).button_cancel()
+        return ncf_invoices.action_invoice_cancel()
 
     @api.returns("self")
     def refund(self, invoice_date=None, date=None, description=None, journal_id=None):
