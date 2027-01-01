@@ -1,7 +1,7 @@
 name: Deploy
 on:
   push:
-    branches: ["18.0"]
+    branches: ["18.0_release"]
 
 concurrency:
   group: deploy-production

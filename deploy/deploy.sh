@@ -75,7 +75,7 @@ main() {
     for repo in "${REPOS[@]}"; do
         # rollback does "git reset --hard": never run over changes made on the server.
         git -C "$repo" diff --quiet HEAD || { echo "Local changes in $repo" >&2; exit 1; }
-        git -C "$repo" fetch origin 18.0
+        git -C "$repo" fetch origin 18.0_release
         previous+=("$(git -C "$repo" rev-parse HEAD)")
     done
     old_image=$(docker images -q odoo-do:latest)
@@ -96,7 +96,7 @@ main() {
 
     trap rollback ERR INT TERM
     for repo in "${REPOS[@]}"; do
-        git -C "$repo" merge --ff-only origin/18.0
+        git -C "$repo" merge --ff-only origin/18.0_release
     done
     # Again: the merge may have changed the Dockerfile.
     dc build
