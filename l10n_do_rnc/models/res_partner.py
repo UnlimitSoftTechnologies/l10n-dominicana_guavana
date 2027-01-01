@@ -1,11 +1,12 @@
 from odoo import models, api, _
 from odoo.exceptions import UserError, ValidationError
-from odoo.addons.base_vat.models.res_partner import _ref_vat
+from odoo.addons.base_vat.models import res_partner as base_vat
 
-if _ref_vat:
-    _ref_vat.update({
-        'do': _("Example: '22400504056' or '133195593' (format: 9 digits for RNC or 11 Digits for Cedula, all numbers.)"),
-    })
+# _ref_vat is a frozendict in recent Odoo versions: it is replaced, not updated.
+base_vat._ref_vat = type(base_vat._ref_vat)({
+    **base_vat._ref_vat,
+    'do': _("Example: '22400504056' or '133195593' (format: 9 digits for RNC or 11 Digits for Cedula, all numbers.)"),
+})
 
 import logging
 import json
@@ -88,6 +89,7 @@ class Partner(models.Model):
             raise UserError(_('The entered RNC/ID is not valid.'))
     
         # 1. FIRST ATTEMPT: DGII online service
+        error = None
         try:
             result = rnc.check_dgii(vat)
             if result is not None:
