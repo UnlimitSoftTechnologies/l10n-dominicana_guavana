@@ -33,239 +33,124 @@ Principalmente se enfoca en la gestión de los Números de Comprobantes Fiscal (
 
 ## Despliegue (Odoo 18 con Docker)
 
-Los archivos están en `deploy/`: Odoo 18 (imagen oficial, incluye wkhtmltopdf) y PostgreSQL 15.
+Al fusionar un pull request, un *runner* de GitHub instalado en el servidor ejecuta `deploy/deploy.sh`: respalda, actualiza y reinicia Odoo. Si
+falla, restaura todo.
 
-### Probar en la PC (Docker Desktop)
+| Rama | Servidor | Etiqueta del runner |
+|---|---|---|
+| `18.0_release` | pruebas | `testing` |
+| `18.0` | producción | `production` |
 
-Desde PowerShell, en `deploy\`:
+> El runner ejecuta código en el equipo y controla su Docker. No aprobar workflows de externos sin leerlos y usar 2FA en GitHub.
 
-1. Copiar `.env.example` a `.env` y `odoo.conf.example` a `odoo.conf`.
-2. Poner una contraseña en `POSTGRES_PASSWORD` (`.env`) y el hash de la contraseña maestra en `admin_passwd`
-   (`odoo.conf`).
-3. Levantar: `docker compose up -d --build`
-4. Seguir el arranque: `docker compose logs -f odoo` (`Ctrl+C` deja de mostrar el registro, no detiene Odoo).
-5. Abrir `http://localhost:6969` y entrar con `admin` / `admin`. Cambiar esa contraseña.
-6. Poner el país de la compañía en República Dominicana **antes** de instalar nada de contabilidad.
-7. En Apps, quitar el filtro "Apps" e instalar los módulos `l10n_do_*` y `dgii_reports`.
+### 1. GitHub (una vez)
 
-| Acción | Comando |
-|---|---|
-| Detener | `docker compose down` |
-| Aplicar cambios de un módulo | `docker compose run --rm odoo odoo -d prod -u <modulo> --stop-after-init` y `docker compose restart odoo` |
-| Empezar de cero (**borra base de datos y adjuntos**) | `docker compose down -v` |
+1. **Settings → Actions → General**: marcar *Require approval for all external contributors* y dejar sin marcar
+   *Allow GitHub Actions to create and approve pull requests*.
+2. **Settings → Rules → Rulesets**: proteger las ramas con pull request obligatorio y 1 aprobación, sin borrado ni
+   *force push*. En repositorios privados requiere el plan Team.
 
-### Servidor
+### 2. Clonar (en Ubuntu, o en WSL2 si es una PC con Windows)
 
-Preparación del servidor, una sola vez:
+En Windows, activar Ubuntu en Docker Desktop (**Settings → Resources → WSL integration**) y entrar desde PowerShell
+con `wsl -d Ubuntu-22.04` (`wsl -l -v` muestra el nombre; si no hay Ubuntu, `wsl --install -d Ubuntu-22.04`). Todos
+los comandos siguientes van en esa terminal.
 
-1. Instalar Docker y clonar en `/opt/odoo/repo` la rama que va a desplegar ese servidor (`git clone -b RAMA`): `18.0_release` en pruebas, `18.0` en producción.
-2. En `deploy/`, copiar `.env.example` a `.env` y `odoo.conf.example` a `odoo.conf`, poner las contraseñas y, en `.env`, esa rama en `DEPLOY_BRANCH`.
-3. Levantar Odoo:
-
-```bash
-cd /opt/odoo/repo/deploy
-docker compose up -d --build
-```
-
-En el primer arranque se crea la base de datos (`ODOO_DB` de `.env`) con los módulos base de Odoo,
-sin datos de demostración. Los módulos de este repositorio se instalan después desde Apps.
-
-4. Publicar con nginx y HTTPS: `/websocket` a `127.0.0.1:7272` y el resto a `127.0.0.1:6969`.
-5. Configurar GitHub y el runner, como se explica en la siguiente sección.
-
-### Despliegue automático con un runner en Docker
-
-El *runner* es un contenedor que espera los trabajos de GitHub y ejecuta `deploy.sh`. No hacen falta llaves SSH ni
-secrets en GitHub, ni puertos abiertos.
-
-> **El repositorio es público y el runner controla el Docker del equipo, es decir, el equipo.** Solo debe ejecutar
-> código propio: no aprobar workflows de externos sin leer los cambios de `.github/` y activar 2FA en las cuentas.
-
-#### 1. En GitHub (una vez por repositorio)
-
-1. **Settings → Actions → General**:
-   - marcar *Require approval for all external contributors*;
-   - en *Workflow permissions*, marcar *Read repository contents* y dejar **sin marcar** *Allow GitHub Actions to create
-     and approve pull requests*.
-2. **Settings → Environments → New environment**: crear `testing` y `production`. En cada uno, en *Deployment branches
-   and tags*, permitir solo su rama (`18.0_release` y `18.0`).
-3. **Settings → Rules → Rulesets**, una regla `Active`, sin *bypass*, para `18.0`, `18.0_release`, `18.0_develop` y
-   `18.0_hotfix`, con *Restrict deletions*, *Block force pushes* y *Require a pull request before merging*
-   (1 aprobación, *Dismiss stale pull request approvals* y *Require approval of the most recent reviewable push*).
-   En un repositorio privado las reglas requieren el plan Team o superior.
-
-#### 2. Preparar los clones
-
-En el servidor Ubuntu, o en una PC con Windows **dentro de WSL2** (con *Settings → Resources → WSL integration*
-activado en Docker Desktop). No sirven los clones de `C:\`.
+Copiar los comandos tal cual: `$USER` no se reemplaza, Linux pone ahí el usuario actual. `sudo` pide su contraseña.
 
 ```bash
 sudo mkdir -p /opt/odoo && sudo chown "$USER" /opt/odoo
-git clone -b RAMA https://github.com/ORGANIZACION/REPOSITORIO.git /opt/odoo/repo
-cd /opt/odoo/repo/deploy
-cp .env.example .env
-cp odoo.conf.example odoo.conf
-nano .env        # contraseñas y DEPLOY_BRANCH
-nano odoo.conf
+git clone -b 18.0_release https://github.com/ORGANIZACION/REPOSITORIO.git /opt/odoo/nombre_repo
+```
+
+En producción, usar `-b 18.0`. Este repositorio es público y no necesita llave; para clonar uno privado, ver
+*Agregar otro repositorio*.
+
+### 3. Levantar Odoo
+
+```bash
+cd /opt/odoo/nombre_repo/deploy
+cp .env.example .env && cp odoo.conf.example odoo.conf
+nano .env        # POSTGRES_PASSWORD y DEPLOY_BRANCH
+nano odoo.conf   # admin_passwd
 docker compose up -d --build
 ```
 
-En una PC que ya tiene este proyecto en Docker, agregar en ese `.env` la línea `COMPOSE_PROJECT_NAME=prueba`, para no
-usar la misma base de datos, y detener antes el otro con `docker compose down` (sin `-v`): usan los mismos puertos.
+En `nano`: `Ctrl+O` y `Enter` guardan, `Ctrl+X` sale.
 
-Un repositorio **privado** adicional necesita una llave dentro de `/opt/odoo`, donde la ven el equipo y el runner:
+Abrir `http://localhost:6969` (`admin` / `admin`, cambiarla). Poner el país de la compañía en República Dominicana
+**antes** de instalar la contabilidad y después instalar los módulos desde Apps. En un servidor, publicar con nginx y
+HTTPS: `/websocket` a `127.0.0.1:7272` y el resto a `127.0.0.1:6969`.
 
-```bash
-mkdir -p /opt/odoo/.ssh && chmod 700 /opt/odoo/.ssh
-ssh-keygen -t ed25519 -f /opt/odoo/.ssh/mi_repo_deploy -N ""
-cat /opt/odoo/.ssh/mi_repo_deploy.pub   # GitHub: mi_repo → Settings → Deploy keys, sin *Allow write access*
-SSH="ssh -i /opt/odoo/.ssh/mi_repo_deploy -o IdentitiesOnly=yes -o UserKnownHostsFile=/opt/odoo/.ssh/known_hosts -o StrictHostKeyChecking=accept-new"
-git -c core.sshCommand="$SSH" clone -b RAMA git@github.com:ORGANIZACION/mi_repo.git /opt/odoo/mi_repo
-git -C /opt/odoo/mi_repo config core.sshCommand "$SSH"
-```
+### 4. Instalar el runner
 
-Después, configurarlo como indica *Agregar otros repositorios de addons* (`compose.override.yml`, `odoo.conf` y
-`EXTRA_REPOS`).
+En la terminal de Ubuntu, con un usuario que no sea `root` y pueda usar Docker (`docker ps` debe responder; en un
+servidor: `sudo usermod -aG docker "$USER"` y volver a entrar).
 
-#### 3. Levantar el runner
+1. En GitHub: **Settings → Actions → Runners → New self-hosted runner → Linux**.
+2. Ejecutar los comandos que muestra esa página, **uno por línea**, empezando por crear la carpeta en el usuario
+   (`cd ~` antes).
+3. `./config.sh` hace preguntas: pulsar `Enter` en todas, excepto en las etiquetas (*labels*), donde se escribe
+   `testing` (o `production`).
+4. Arrancarlo:
 
-1. En GitHub: **Settings → Actions → Runners → New self-hosted runner → Linux**. Copiar solo el valor que sigue a
-   `--token` (vence en una hora). No hay que ejecutar los demás comandos de esa página.
-2. Obtener el usuario y el grupo de Docker:
+   - PC de pruebas: `./run.sh`. Dejar la terminal abierta; `Ctrl+C` lo detiene.
+   - Servidor: `sudo ./svc.sh install && sudo ./svc.sh start`, para que arranque solo.
 
-   ```bash
-   id -u
-   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/actions/actions-runner:latest stat -c %g /var/run/docker.sock
-   ```
+En **Settings → Actions → Runners** debe aparecer `Idle`.
 
-3. Configurar y levantar:
+### 5. Desplegar
 
-   ```bash
-   cd /opt/odoo/repo/deploy/runner
-   cp .env.example .env
-   nano .env   # RUNNER_URL, RUNNER_TOKEN, RUNNER_LABEL, RUNNER_UID (primer número) y DOCKER_GID (segundo)
-   docker compose up -d --build
-   docker compose logs -f     # debe terminar en "Listening for Jobs"
-   ```
+Antes, crear en GitHub la variable `DEPLOY_SCRIPT` (**Settings → Secrets and variables → Actions → Variables**) con el
+valor `/opt/odoo/nombre_repo/deploy/deploy.sh`.
 
-4. En **Settings → Actions → Runners** debe aparecer `Idle`.
+Fusionar un pull request en la rama del servidor y ver el resultado en la pestaña **Actions**.
 
-Otro repositorio necesita su propio runner (salvo que se use uno de la organización): copiar `.env` a `mi_repo.env`,
-cambiar `RUNNER_URL` y `RUNNER_TOKEN`, y ejecutar `docker compose -p runner-mi_repo --env-file mi_repo.env up -d`.
-Ese repositorio necesita además una copia de `.github/workflows/deploy.yml`.
+### Agregar otro repositorio (opcional)
 
-Para detenerlo: `docker compose down`. En una PC de pruebas, mantenerlo apagado cuando no se use. Para registrarlo de
-nuevo: `docker compose down -v`, un token nuevo en `.env` y `docker compose up -d`.
+En los ejemplos se llama `mi_repo`.
 
-#### 4. Desplegar
-
-Fusionar un pull request en `18.0_release` (pruebas) o `18.0` (producción). El resultado se ve en la pestaña
-**Actions**. Si los clones no están en `/opt/odoo/repo`, crear en GitHub la variable `DEPLOY_SCRIPT` (**Settings →
-Secrets and variables → Actions → Variables**) con la ruta completa de `deploy.sh`.
-
-Cuando la rama de `DEPLOY_BRANCH` tiene commits nuevos, `deploy/deploy.sh` respalda la base de datos y los archivos adjuntos
-(filestore), descarga el código, actualiza los módulos (`-u`) y reinicia Odoo. Sin commits nuevos no toca nada. El
-resultado se ve en la pestaña **Actions** de GitHub.
-
-Si la actualización o el arranque fallan, el script restaura el código, la imagen, la base de datos y el filestore
-anteriores, y no reintenta esos commits: el siguiente push se despliega normalmente (para reintentar los mismos,
-borrar `deploy/.failed`). Si la restauración también falla, se detiene hasta restaurar a mano desde
-`deploy/backups/` y borrar `deploy/.broken`. Se conservan los últimos 5 respaldos, en el mismo servidor: conviene
-copiarlos además a otro sitio.
-
-### Agregar otros repositorios de addons (opcional)
-
-Se repite por cada repositorio. En los ejemplos se llama `mi_repo`; sus módulos deben estar en la raíz y tener las
-ramas que se despliegan. Debe quedar junto a este repositorio (carpeta hermana). Nada de lo que se configura aquí se versiona en
-este repositorio.
-
-#### Archivos a configurar en `deploy/` (Windows y Ubuntu)
-
-Docker sabe de dónde tomar cada repositorio por `compose.override.yml`. En `../../mi_repo:/mnt/mi_repo:ro`, la parte
-antes de los dos puntos es la carpeta del clon vista desde `deploy/`; la segunda, la ruta dentro del contenedor, que
-es la que va en `addons_path`; `ro` es solo lectura. `docker compose` lee este archivo automáticamente.
-
-- `compose.override.yml`: una línea por repositorio.
-
-  ```yaml
-  services:
-    odoo:
-      volumes:
-        - ../../mi_repo:/mnt/mi_repo:ro
-  ```
-
-- `odoo.conf`: agregar la ruta a `addons_path`.
-
-  ```ini
-  addons_path = /mnt/extra-addons,/mnt/mi_repo
-  ```
-
-- `.env`: la ruta del clon, para que `deploy.sh` lo actualice y revierta (solo hace falta en el servidor). Con
-  varios, separados por espacios y **entre comillas**.
-
-  ```bash
-  EXTRA_REPOS="../../mi_repo ../../otro_repo"
-  ```
-
-- `extra-requirements.txt`: sus dependencias de Python, si tiene. Es un solo archivo para todos los repositorios.
-
-#### Windows (PC, PowerShell)
-
-Requiere Git y Docker Desktop abierto. No hace falta deploy key: se clona con el acceso propio a GitHub.
-
-1. Clonar **el repositorio nuevo** (`mi_repo`, no este) junto a este. Si ya está clonado ahí, saltar este paso.
-
-   ```powershell
-   cd C:\ruta\custom_addons
-   git clone -b RAMA git@github.com:ORGANIZACION/mi_repo.git
-   ```
-
-2. Editar los archivos:
-
-   ```powershell
-   cd l10n_do_accountant\deploy
-   notepad compose.override.yml
-   notepad odoo.conf
-   notepad extra-requirements.txt   # solo si tiene dependencias
-   ```
-
-3. Aplicar y revisar el arranque:
-
-   ```powershell
-   docker compose up -d --build
-   docker compose logs --tail 50 odoo
-   ```
-
-4. En `http://localhost:6969`, activar el modo desarrollador, usar **Apps → Update Apps List** e instalar los módulos.
-
-`deploy.sh` es para el servidor: no ejecutarlo en Windows.
-
-#### Ubuntu (servidor)
-
-Requiere Git y Docker. Clonar el repositorio en `/opt/odoo/mi_repo`: si es público, por HTTPS; si es privado, con la
-llave del paso *Preparar los clones*. Los pasos siguientes se ejecutan en el servidor.
-
-1. Editar los archivos, incluido `.env`:
+1. Clonarlo junto al principal. Si es **privado**, necesita su propia llave:
 
    ```bash
-   cd /opt/odoo/repo/deploy
-   nano compose.override.yml
-   nano odoo.conf
-   nano .env
-   nano extra-requirements.txt   # solo si tiene dependencias
+   mkdir -p /opt/odoo/.ssh && chmod 700 /opt/odoo/.ssh
+   ssh-keygen -t ed25519 -f /opt/odoo/.ssh/mi_repo_deploy -N ""
+   cat /opt/odoo/.ssh/mi_repo_deploy.pub   # pegar en mi_repo: Settings → Deploy keys, sin "Allow write access"
+   SSH="ssh -i /opt/odoo/.ssh/mi_repo_deploy -o IdentitiesOnly=yes -o UserKnownHostsFile=/opt/odoo/.ssh/known_hosts -o StrictHostKeyChecking=accept-new"
+   git -c core.sshCommand="$SSH" clone -b 18.0_release git@github.com:ORGANIZACION/mi_repo.git /opt/odoo/mi_repo
+   git -C /opt/odoo/mi_repo config core.sshCommand "$SSH"
    ```
 
-2. Aplicar y revisar el arranque:
+2. En `/opt/odoo/nombre_repo/deploy`:
+   - `compose.override.yml`:
 
-   ```bash
-   docker compose up -d --build
-   docker compose logs --tail 50 odoo
-   ```
+     ```yaml
+     services:
+       odoo:
+         volumes:
+           - ../../mi_repo:/mnt/mi_repo:ro
+     ```
 
-3. En Odoo, activar el modo desarrollador, usar **Apps → Update Apps List** e instalar los módulos.
+   - `odoo.conf`: `addons_path = /mnt/extra-addons,/mnt/mi_repo`
+   - `.env`: `EXTRA_REPOS="../../mi_repo"` (varios, separados por espacios)
+   - `extra-requirements.txt`: dependencias de Python, si tiene.
+3. `docker compose up -d --build`
+4. Para que sus push desplieguen, copiarle `.github/workflows/deploy.yml` e instalar otro runner desde los ajustes de
+   `mi_repo`, en otra carpeta (`~/actions-runner-mi_repo`).
 
-4. Para que un push a `mi_repo` también despliegue, copiar en él el workflow y levantar su runner (*Levantar el
-   runner*).
+### Comandos y problemas
+
+| Situación | Qué hacer |
+|---|---|
+| Detener Odoo | `docker compose down` en `deploy/` |
+| Detener el runner | `Ctrl+C`, o `sudo ./svc.sh stop` si es servicio |
+| Borrar base de datos y adjuntos (**irreversible**) | `docker compose down -v` en `deploy/` |
+| Quitar el runner | `./config.sh remove --token TOKEN` (GitHub muestra el token al pulsar *Remove*) |
+| Falló un despliegue y se restauró | Subir la corrección, o borrar `deploy/.failed` para reintentar |
+| Falló también la restauración | Restaurar desde `deploy/backups/` y borrar `deploy/.broken` |
+| Cambió la carpeta del repositorio | Actualizar la variable `DEPLOY_SCRIPT` en GitHub |
+
+Se guardan los últimos 5 respaldos en el mismo servidor: copiarlos también a otro sitio.
 
 ## Contribuciones
 

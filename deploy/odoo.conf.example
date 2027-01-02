@@ -1,4 +1,6 @@
 [options]
+; Another addons repository: add its path after a comma, as mounted in compose.override.yml:
+; addons_path = /mnt/extra-addons,/mnt/mi_repo
 addons_path = /mnt/extra-addons
 data_dir = /var/lib/odoo
 ; hash, not plain text
