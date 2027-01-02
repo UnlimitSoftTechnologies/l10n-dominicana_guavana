@@ -33,8 +33,62 @@ Principalmente se enfoca en la gestión de los Números de Comprobantes Fiscal (
 
 ## Despliegue
 
-Este repositorio solo contiene módulos. Se despliega con el repositorio `odoo-deploy`, clonándolo en
-`/opt/odoo/addons/`. El workflow `.github/workflows/deploy.yml` ejecuta su `deploy.sh` en el runner del servidor.
+El servidor (Docker, base de datos, respaldos y reversión) está en el repositorio `odoo-deploy`; prepararlo primero con
+su README. Aquí solo está lo propio de este repositorio.
+
+Dependencias de Python: `requirements.txt`. El país de la compañía debe ser República Dominicana **antes** de instalar
+la contabilidad.
+
+### 1. En GitHub
+
+- Ramas `18.0_release` (pruebas) y `18.0` (producción).
+- **Settings → Actions → General**: *Require approval for all external contributors*.
+- **Settings → Rules → Rulesets**: exigir pull request con 1 aprobación en esas ramas.
+
+### 2. Clonar en el servidor
+
+Es público y no necesita llave:
+
+```bash
+git clone -b 18.0_release https://github.com/UnlimitSoftTechnologies/l10n-dominicana_guavana.git /opt/odoo/addons/l10n_do_accountant
+```
+
+En producción, usar `-b 18.0`. Después, en el servidor:
+
+```bash
+cd /opt/odoo/deploy && docker compose up -d --build --force-recreate odoo
+```
+
+Si `odoo-deploy` todavía no está configurado, seguir en su README en lugar de ejecutar ese comando.
+
+### 3. Runner
+
+En GitHub: este repositorio → **Settings → Actions → Runners → New self-hosted runner → Linux**.
+
+```bash
+mkdir ~/actions-runner-l10n_do_accountant && cd ~/actions-runner-l10n_do_accountant
+```
+
+Ejecutar los comandos `curl`, `tar` y `./config.sh` de esa página, uno por línea. En las etiquetas (*labels*) escribir
+`testing` o `production` y pulsar `Enter` en lo demás.
+
+```bash
+sudo ./svc.sh install
+```
+
+```bash
+sudo ./svc.sh start
+```
+
+```bash
+rm -f actions-runner-linux-x64-*.tar.gz
+```
+
+### 4. Desplegar
+
+Fusionar un pull request en `18.0_release` o `18.0`. `.github/workflows/deploy.yml` respalda la base de datos y los
+adjuntos, instala `requirements.txt`, actualiza los módulos y reinicia Odoo; si algo falla, lo revierte. El resultado se
+ve en **Actions**.
 
 ## Contribuciones
 
