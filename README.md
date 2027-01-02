@@ -63,14 +63,22 @@ Si `odoo-deploy` todavía no está configurado, seguir en su README en lugar de 
 
 ### 3. Runner
 
+Instalarlo cuando Odoo ya esté levantado.
+
 En GitHub: este repositorio → **Settings → Actions → Runners → New self-hosted runner → Linux**.
 
 ```bash
 mkdir ~/actions-runner-l10n_do_accountant && cd ~/actions-runner-l10n_do_accountant
 ```
 
-Ejecutar los comandos `curl`, `tar` y `./config.sh` de esa página, uno por línea. En las etiquetas (*labels*) escribir
-`testing` o `production` y pulsar `Enter` en lo demás.
+Ejecutar los comandos de esa página, uno por línea, **sin repetir su `mkdir`**. `./config.sh` pregunta:
+
+| Pregunta | Respuesta |
+|---|---|
+| runner group | `Enter` |
+| name of runner | `Enter` |
+| additional labels | `testing` o `production` (**obligatorio**) |
+| name of work folder | `Enter` |
 
 ```bash
 sudo ./svc.sh install
@@ -83,6 +91,8 @@ sudo ./svc.sh start
 ```bash
 rm -f actions-runner-linux-x64-*.tar.gz
 ```
+
+En GitHub debe aparecer `Idle` con su etiqueta.
 
 ### 4. Desplegar
 
