@@ -16,5 +16,5 @@ jobs:
       - name: Run deploy.sh
         env:
           # Repository variable, only needed if the clone is somewhere else.
-          DEPLOY_SCRIPT: ${{ vars.DEPLOY_SCRIPT || '/opt/odoo/repo/deploy/deploy.sh' }}
+          DEPLOY_SCRIPT: ${{ vars.DEPLOY_SCRIPT || '/opt/odoo/deploy/deploy.sh' }}
         run: bash "$DEPLOY_SCRIPT"
